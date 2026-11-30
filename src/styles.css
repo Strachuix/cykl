@@ -12,6 +12,10 @@
   --accent-contrast: #FFFFFF;
   --fertile-bg: #FBF0E6;
   --fertile-text: #8C4A27;
+  --calendar-period-bg: #F3D8D4;
+  --calendar-period-text: #843F39;
+  --calendar-fertile-bg: #DCEAD9;
+  --calendar-fertile-marker: #689773;
   --luteal-bg: #EAF2EC;
   --luteal-text: #3B5E43;
   --danger: #a64c46;
@@ -32,6 +36,10 @@
   --accent-contrast: #1A1412;
   --fertile-bg: #33241B;
   --fertile-text: #F0B68A;
+  --calendar-period-bg: #56302D;
+  --calendar-period-text: #F4B1A8;
+  --calendar-fertile-bg: #293D2F;
+  --calendar-fertile-marker: #83B994;
   --luteal-bg: #1E2B22;
   --luteal-text: #9BC4A4;
   --danger: #ed8f87;
@@ -159,8 +167,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .calendar-day { position: relative; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text-main); font-size: 12px; font-variant-numeric: tabular-nums; }
 .calendar-day.outside { color: var(--text-muted); opacity: .48; }
 .calendar-day.chosen { border-color: var(--accent); }
-.calendar-day.has-bleeding { background: var(--fertile-bg); color: var(--fertile-text); }
-.calendar-day.predicted-fertile:not(.has-bleeding) { background: color-mix(in srgb, var(--luteal-bg) 80%, transparent); }
+.calendar-day.has-bleeding { background: var(--calendar-period-bg); color: var(--calendar-period-text); }
+.calendar-day.predicted-fertile:not(.has-bleeding) { background: var(--calendar-fertile-bg); }
+.calendar-day .dot-mucus { background: #C98948; }
+.calendar-day .dot-lh { background: #4F8361; }
+.calendar-day .dot-ovulation { background: #6F55A0; }
 .day-dots { height: 4px; display: flex; gap: 2px; }
 .dot, .legend-dot { width: 6px; height: 6px; display: inline-block; border-radius: 50%; background: var(--accent); }
 .dot-mucus, .fertile { background: #d3a16f; }
@@ -170,7 +181,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .calendar-legend span, .chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .calendar-legend .legend-dot, .chart-legend .legend-dot { width: 8px; height: 8px; }
 .legend-dot.period, .dot-temp { background: var(--accent); }
-.legend-dot.fertile { background: #a8c6ae; }
+.legend-dot.fertile { background: var(--calendar-fertile-marker); }
 .selected-day h2 { margin-bottom: 7px; }
 .selected-day p:not(.eyebrow) { color: var(--text-muted); font-size: 12px; line-height: 1.6; }
 .chart-toolbar select { width: auto; max-width: 185px; min-height: 36px; padding: 6px 8px; font-size: 11px; }
