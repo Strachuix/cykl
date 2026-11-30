@@ -221,6 +221,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .profile-phase select { width: 100%; min-width: 0; min-height: 36px; padding: 6px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--bg-app); color: var(--text-main); font-size: 10px; }
 .profile-summary { margin: 5px 0 8px; color: var(--text-main); font-size: 11px; font-weight: 620; text-align: right; }
 .period-import-error { min-height: 16px; margin: 6px 0; color: var(--danger); font-size: 11px; line-height: 1.5; }
+.import-error { min-height: 16px; margin: 6px 0; color: var(--danger); font-size: 11px; line-height: 1.5; }
+.import-file-status { overflow-wrap: anywhere; }
 .csv-mapping { display: grid; gap: 5px; margin-top: 16px; }
 .csv-mapping > .field { max-width: 260px; }
 .table-wrap { max-width: 100%; overflow-x: auto; margin: 8px 0; }

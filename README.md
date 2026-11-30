@@ -48,7 +48,7 @@ Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) uruchami
 
 ## Import historii z poprzedniej aplikacji
 
-Podczas pierwszego uruchomienia wybierz **Zaimportuj dane** zamiast wpisywać daty ręcznie. Później importer jest dostępny również w **Cykle i ustawienia → Import i eksport danych**. Wybierz eksport `cyclesData_device.json` oraz `dayEntries_device.json`. Możesz też dodać plik ustawień z `averagePLength`; pozostałe pliki eksportu, w tym dane konta i urządzenia, nie są potrzebne.
+Podczas pierwszego uruchomienia wybierz **Zaimportuj dane** zamiast wpisywać daty ręcznie. Później importer jest dostępny również w **Cykle i ustawienia → Import i eksport danych**. Wskaż bezpośrednio pliki `cyclesData_device.json` i `dayEntries_device.json` albo wybierz archiwum ZIP — aplikacja wyszuka te pliki także w jego podfolderach. Opcjonalny plik ustawień z `averagePLength` może być w tym samym archiwum. Jeśli ZIP jest zaszyfrowany, wpisz jego hasło w polu **Hasło do ZIP**. Archiwum jest odczytywane lokalnie; hasło nie jest zapisywane.
 
 Po podglądzie dat początku krwawienia ustaw liczbę dni i nasilenie dla każdej z trzech faz: początku, środka i końca. Wartości początkowe są tylko propozycją. Eksport nie zawiera nasilenia dla poszczególnych dni, dlatego ten sam skonfigurowany profil zostanie zastosowany do każdego zaimportowanego początku. Długość profilu określa liczbę utworzonych dni krwawienia; daty końca z eksportu służą wyłącznie do oszacowania średniej długości. Import nie nadpisuje innych obserwacji zapisanych dla tych samych dat.
 

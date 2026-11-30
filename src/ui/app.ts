@@ -16,6 +16,7 @@ import {
 import {
   buildBleedingProfileLogs, parsePeriodCalendarExports, type BleedingProfile, type PeriodCalendarImport,
 } from '../storage/periodCalendarImport';
+import { readPeriodCalendarZip } from '../storage/periodCalendarZip';
 import { hashPin, verifyPin } from '../storage/pin';
 
 type Screen = 'today' | 'calendar' | 'chart' | 'cycles';
@@ -61,6 +62,7 @@ let csvHeaders: string[] = [];
 let csvRows: string[][] = [];
 let pendingPeriodImport: PeriodCalendarImport | null = null;
 let periodBleedingProfile: BleedingProfile | null = null;
+let selectedImportFiles: File[] = [];
 let notice = '';
 let noticeIsError = false;
 
@@ -166,6 +168,7 @@ function formatDate(date: string, options: Intl.DateTimeFormatOptions = { day: '
 
 function render(): void {
   if (!unlocked) return;
+  selectedImportFiles = [];
   const activeCycle = currentCycle();
   const day = currentCycleDay(activeCycle);
   const tabs: Array<[Screen, string, string]> = [
@@ -433,8 +436,11 @@ function renderCycles(): string {
     </section>
     <section class="card tools-card" aria-labelledby="data-transfer-title">
       <p class="eyebrow">USTAWIENIA DANYCH</p><h2 id="data-transfer-title">Import i eksport danych</h2>
-      <div class="button-row"><button class="button button-secondary" data-action="export-json">${icon('download')} Eksportuj JSON</button><label class="button button-secondary file-button">${icon('upload')} Importuj dane<input id="json-file" type="file" accept=".json,application/json" multiple /></label></div>
-      <p class="import-help">Wybierz własny eksport Cyklu albo pliki <code>cyclesData_device.json</code> i <code>dayEntries_device.json</code> z poprzedniej aplikacji. Plik ustawień jest opcjonalny; dane konta i urządzenia nie są potrzebne.</p>
+      <div class="button-row"><button class="button button-secondary" data-action="export-json">${icon('download')} Eksportuj JSON</button><label class="button button-secondary file-button">${icon('upload')} Wybierz pliki<input id="json-file" type="file" accept=".json,.zip,application/json,application/zip" multiple /></label><button class="button button-secondary" type="button" data-action="load-import-files">Wczytaj</button></div>
+      <label class="field">Hasło do ZIP <span class="muted">(jeśli archiwum jest zaszyfrowane)</span><input id="zip-password" type="password" autocomplete="off" /></label>
+      <p class="import-help">Wybierz własny eksport Cyklu albo pliki <code>cyclesData_device.json</code> i <code>dayEntries_device.json</code> z poprzedniej aplikacji. Możesz wskazać je bezpośrednio lub dołączyć ZIP; dane konta i urządzenia nie są potrzebne.</p>
+      <p class="import-file-status import-help" id="import-file-status">Nie wybrano plików.</p>
+      <p class="import-error" role="alert"></p>
       ${renderPeriodCalendarImport()}
     </section>`;
 }
@@ -502,9 +508,12 @@ function renderOnboarding(): void {
       <label class="field">Jednostka temperatury<select name="tempUnit"><option value="C" ${settings.tempUnit === 'C' ? 'selected' : ''}>Celsjusz (°C)</option><option value="F" ${settings.tempUnit === 'F' ? 'selected' : ''}>Fahrenheit (°F)</option></select></label>
       ${onboardingMode === 'manual'
         ? `<label class="field">Daty poprzednich początków miesiączki <span class="muted">(opcjonalnie, po jednej w wierszu)</span><textarea name="pastStarts" rows="3" placeholder="2025-01-12"></textarea></label>`
-        : `<label class="field">Pliki eksportu z poprzedniej aplikacji<input id="json-file" type="file" accept=".json,application/json" multiple /></label>
-          <p class="import-help">Wybierz pliki cykli i wpisów dziennych. Plik ustawień jest opcjonalny; dane konta ani urządzenia nie są potrzebne.</p>
-          <p class="onboarding-import-error" role="alert"></p>
+        : `<label class="field">Pliki eksportu lub archiwum ZIP<input id="json-file" type="file" accept=".json,.zip,application/json,application/zip" multiple /></label>
+          <label class="field">Hasło do ZIP <span class="muted">(jeśli archiwum jest zaszyfrowane)</span><input id="zip-password" type="password" autocomplete="off" /></label>
+          <p class="import-help">Wybierz pliki cykli i wpisów dziennych albo ZIP, który je zawiera. Plik ustawień jest opcjonalny; dane konta ani urządzenia nie są potrzebne.</p>
+          <p class="import-file-status import-help" id="import-file-status">Nie wybrano plików.</p>
+          <button class="button button-secondary" type="button" data-action="load-import-files">${icon('upload')} Wczytaj wybrane pliki</button>
+          <p class="import-error" role="alert"></p>
           ${renderPeriodCalendarImport(false)}`}
       <p class="onboarding-error" role="alert"></p>
       <button class="button button-primary" type="submit">${onboardingMode === 'manual' ? `Utwórz mój dziennik ${icon('arrow')}` : `${icon('upload')} Importuj dane i utwórz dziennik`}</button>
@@ -512,22 +521,18 @@ function renderOnboarding(): void {
     </form>
   </main>`;
   app.querySelectorAll<HTMLButtonElement>('[data-onboarding-mode]').forEach((button) => button.addEventListener('click', () => {
+    selectedImportFiles = [];
     onboardingMode = button.dataset.onboardingMode as 'manual' | 'import';
     renderOnboarding();
   }));
-  app.querySelector<HTMLInputElement>('#json-file')?.addEventListener('change', (event) => {
-    const files = Array.from((event.currentTarget as HTMLInputElement).files ?? []);
-    if (!files.length) return;
-    void handleJsonFiles(files).catch((error: unknown) => {
-      console.error('Nie udało się odczytać plików importu.', error);
-      const errorElement = app.querySelector<HTMLElement>('.onboarding-import-error');
-      if (errorElement) errorElement.textContent =
-        error instanceof Error ? error.message : 'Nie udało się odczytać wybranych plików.';
-    });
+  bindImportFileSelection();
+  app.querySelector<HTMLButtonElement>('[data-action="load-import-files"]')?.addEventListener('click', () => {
+    void loadSelectedImportFiles().catch(showImportError);
   });
   app.querySelector<HTMLButtonElement>('[data-action="cancel-period-import"]')?.addEventListener('click', () => {
     pendingPeriodImport = null;
     periodBleedingProfile = null;
+    selectedImportFiles = [];
     renderOnboarding();
   });
   bindProfileInputUpdates();
@@ -595,15 +600,51 @@ function renderLock(): void {
   document.querySelector<HTMLButtonElement>('#lock-reset')?.addEventListener('click', resetData);
 }
 
-async function handleJsonFiles(files: File[]): Promise<void> {
-  const parsed = await Promise.all(files.map(async (file) => JSON.parse(await file.text()) as unknown));
+function bindImportFileSelection(): void {
+  app.querySelector<HTMLInputElement>('#json-file')?.addEventListener('change', (event) => {
+    selectedImportFiles = Array.from((event.currentTarget as HTMLInputElement).files ?? []);
+    const status = app.querySelector<HTMLElement>('#import-file-status');
+    if (status) status.textContent = selectedImportFiles.length
+      ? `Wybrane pliki: ${selectedImportFiles.map((file) => file.name).join(', ')}`
+      : 'Nie wybrano plików.';
+    const error = app.querySelector<HTMLElement>('.import-error');
+    if (error) error.textContent = '';
+  });
+}
+
+async function loadSelectedImportFiles(): Promise<void> {
+  if (!selectedImportFiles.length) throw new Error('Najpierw wybierz pliki JSON lub archiwum ZIP.');
+  const password = app.querySelector<HTMLInputElement>('#zip-password')?.value ?? '';
+  await handleJsonFiles(selectedImportFiles, password);
+}
+
+function showImportError(error: unknown): void {
+  console.error('Nie udało się wczytać importu.', error);
+  const errorElement = app.querySelector<HTMLElement>('.import-error');
+  if (errorElement) errorElement.textContent =
+    error instanceof Error ? error.message : 'Nie udało się wczytać plików. Sprawdź wybór i spróbuj ponownie.';
+}
+
+async function handleJsonFiles(files: File[], password: string): Promise<void> {
+  const zipFiles = files.filter((file) => file.name.toLowerCase().endsWith('.zip'));
+  if (zipFiles.length > 1) throw new Error('Wybierz jedno archiwum ZIP naraz.');
+  const directFiles = files.filter((file) => !file.name.toLowerCase().endsWith('.zip'));
+  const parsed = await Promise.all(directFiles.map(async (file) => {
+    try {
+      return JSON.parse(await file.text()) as unknown;
+    } catch {
+      throw new Error(`Plik ${file.name} nie zawiera prawidłowego JSON.`);
+    }
+  }));
+  if (zipFiles.length) parsed.push(...await readPeriodCalendarZip(zipFiles[0]!, password));
   const nativeExports = parsed.filter((item): item is { logs: unknown[] } =>
     typeof item === 'object' && item !== null && 'logs' in item && Array.isArray(item.logs));
   if (nativeExports.length) {
-    if (parsed.length !== 1 || nativeExports.length !== 1) {
+    if (files.length !== 1 || nativeExports.length !== 1) {
       throw new Error('Eksport Cyklu wybierz osobno, bez plików z innej aplikacji.');
     }
-    await importJson(await files[0]!.text());
+    selectedImportFiles = [];
+    await importJson(await directFiles[0]!.text());
     return;
   }
   if (!settings.onboardingComplete) {
@@ -619,6 +660,9 @@ async function handleJsonFiles(files: File[]): Promise<void> {
   }
   pendingPeriodImport = parsePeriodCalendarExports(parsed);
   periodBleedingProfile = defaultBleedingProfile(pendingPeriodImport.averagePeriodDays);
+  selectedImportFiles = [];
+  const passwordInput = app.querySelector<HTMLInputElement>('#zip-password');
+  if (passwordInput) passwordInput.value = '';
   notice = '';
   if (settings.onboardingComplete) render();
   else renderOnboarding();
@@ -693,11 +737,13 @@ function bindEvents(): void {
     });
     if (action === 'add-period-dates') run(addPeriodDates);
     if (action === 'export-json') exportData();
+    if (action === 'load-import-files') void loadSelectedImportFiles().catch(showImportError);
     if (action === 'parse-csv') run(async () => parseCsv());
     if (action === 'import-csv') run(importCsv);
     if (action === 'cancel-period-import') {
       pendingPeriodImport = null;
       periodBleedingProfile = null;
+      selectedImportFiles = [];
       render();
     }
     if (action === 'reset-data') resetData();
@@ -710,11 +756,7 @@ function bindEvents(): void {
     event.preventDefault();
     run(() => saveSettingsForm(event.currentTarget as HTMLFormElement));
   });
-  app.querySelector<HTMLInputElement>('#json-file')?.addEventListener('change', (event) => {
-    const files = Array.from((event.currentTarget as HTMLInputElement).files ?? []);
-    if (!files.length) return;
-    run(() => handleJsonFiles(files));
-  });
+  bindImportFileSelection();
   app.querySelector<HTMLFormElement>('#period-import-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
