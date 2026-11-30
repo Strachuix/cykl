@@ -42,7 +42,7 @@ Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) uruchami
 - Wykres temperatury i dodatkowe oznaczenia krwawienia, śluzu oraz testów LH.
 - Historia cykli, orientacyjna prognoza, import i eksport danych.
 - Import historii z poprzedniej aplikacji: wybierz pliki cykli i wpisów dziennych, a następnie ustaw nasilenie i długość trzech faz krwawienia.
-- Jednostki °C i °F, ustawienia celu obserwacji oraz motyw automatyczny, jasny i ciemny.
+- Jednostki °C i °F, ustawienia celu obserwacji oraz jasny motyw domyślny z opcją ciemnego.
 - Ikony Font Awesome dołączane do aplikacji lokalnie, bez zewnętrznego CDN.
 - Opcjonalna blokada PIN i pamięć podręczna aplikacji do pracy offline.
 

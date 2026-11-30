@@ -79,7 +79,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   pinEnabled: false,
   pinSalt: null,
   pinHash: null,
-  themeMode: 'auto',
+  themeMode: 'light',
   onboardingComplete: false,
   privacyNoticeAcknowledged: false,
 };

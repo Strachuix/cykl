@@ -69,9 +69,6 @@ export async function startApp(): Promise<void> {
   logs = await getLogs();
   cycles = await getCycles();
   setTheme(settings.themeMode);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    if (settings.themeMode === 'auto') setTheme('auto');
-  });
   if (!settings.privacyNoticeAcknowledged) {
     renderPrivacyNotice();
     return;
@@ -144,8 +141,7 @@ function esc(value: unknown): string {
 
 function setTheme(mode: ThemeMode): void {
   localStorage.setItem('rytm-theme', mode);
-  document.documentElement.dataset.theme = mode === 'dark' ||
-    (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  document.documentElement.dataset.theme = mode === 'dark' ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]')?.setAttribute(
     'content', document.documentElement.dataset.theme === 'dark' ? '#161312' : '#FAF7F5',
   );
@@ -427,7 +423,7 @@ function renderCycles(): string {
         <label class="field">Cel obserwacji<select name="goalMode">${Object.entries(goalLabels).map(([value, label]) => `<option value="${value}" ${settings.goalMode === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
         <label class="field">Jednostka temperatury<select name="tempUnit"><option value="C" ${settings.tempUnit === 'C' ? 'selected' : ''}>Celsjusz (°C)</option><option value="F" ${settings.tempUnit === 'F' ? 'selected' : ''}>Fahrenheit (°F)</option></select></label>
         <div class="field-row"><label class="field">Długość fazy lutealnej (8–20 dni)<input name="defaultLutealDays" type="number" min="8" max="20" value="${settings.defaultLutealDays}" /></label><label class="field">Cykle do analizy<input name="cycleLookbackN" type="number" min="1" max="24" value="${settings.cycleLookbackN}" /></label></div>
-        <label class="field">Motyw<select name="themeMode"><option value="auto" ${settings.themeMode === 'auto' ? 'selected' : ''}>Automatyczny</option><option value="light" ${settings.themeMode === 'light' ? 'selected' : ''}>Jasny</option><option value="dark" ${settings.themeMode === 'dark' ? 'selected' : ''}>Ciemny</option></select></label>
+        <label class="field">Motyw<select name="themeMode"><option value="auto" ${settings.themeMode === 'auto' ? 'selected' : ''}>Automatyczny (jasny)</option><option value="light" ${settings.themeMode === 'light' ? 'selected' : ''}>Jasny</option><option value="dark" ${settings.themeMode === 'dark' ? 'selected' : ''}>Ciemny</option></select></label>
         <div class="pin-settings"><p class="eyebrow">BLOKADA APLIKACJI</p><label class="check-row"><input type="checkbox" name="pinEnabled" ${settings.pinEnabled ? 'checked' : ''} /> Blokuj dostęp kodem PIN</label><p class="muted">PIN chroni dostęp do aplikacji na tym urządzeniu, ale nie szyfruje zapisanych danych. Pamiętaj, że reset danych usuwa je bezpowrotnie.</p><div class="field-row"><label class="field">Nowy PIN (4–6 cyfr)<input name="pin" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,6}" type="password" /></label><label class="field">Potwierdź PIN<input name="pinConfirm" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,6}" type="password" /></label></div></div>
         <button class="button button-primary" type="submit">Zapisz ustawienia</button>
       </form>
@@ -664,8 +660,7 @@ function bindEvents(): void {
     render();
   }));
   app.querySelector<HTMLButtonElement>('[data-action="theme"]')?.addEventListener('click', () => {
-    const modes: ThemeMode[] = ['auto', 'light', 'dark'];
-    settings.themeMode = modes[(modes.indexOf(settings.themeMode) + 1) % modes.length]!;
+    settings.themeMode = settings.themeMode === 'dark' ? 'light' : 'dark';
     setTheme(settings.themeMode);
     run(async () => saveSettings(settings));
   });

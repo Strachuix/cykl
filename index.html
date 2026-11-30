@@ -10,8 +10,8 @@
     <title>Cykl — Twój dziennik obserwacji</title>
     <script>
       (() => {
-        const mode = localStorage.getItem('rytm-theme') || 'auto';
-        const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+        const mode = localStorage.getItem('rytm-theme') || 'light';
+        const dark = mode === 'dark';
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       })();
     </script>
