@@ -1,0 +1,14 @@
+{
+  "name": "Rytm — dziennik cyklu",
+  "short_name": "Rytm",
+  "description": "Prywatny dziennik obserwacji cyklu i temperatury.",
+  "lang": "pl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF7F5",
+  "theme_color": "#FAF7F5",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
