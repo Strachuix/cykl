@@ -41,9 +41,16 @@ Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) uruchami
 - Poruszanie się między datami oraz widok miesiąca z oznaczeniami obserwacji.
 - Wykres temperatury i dodatkowe oznaczenia krwawienia, śluzu oraz testów LH.
 - Historia cykli, orientacyjna prognoza, import i eksport danych.
+- Import historii z poprzedniej aplikacji: wybierz pliki cykli i wpisów dziennych, a następnie ustaw nasilenie i długość trzech faz krwawienia.
 - Jednostki °C i °F, ustawienia celu obserwacji oraz motyw automatyczny, jasny i ciemny.
 - Ikony Font Awesome dołączane do aplikacji lokalnie, bez zewnętrznego CDN.
 - Opcjonalna blokada PIN i pamięć podręczna aplikacji do pracy offline.
+
+## Import historii z poprzedniej aplikacji
+
+W widoku **Cykle i ustawienia** wybierz eksport `cyclesData_device.json` oraz `dayEntries_device.json`. Możesz też dodać plik ustawień z `averagePLength`; pozostałe pliki eksportu, w tym dane konta i urządzenia, nie są potrzebne.
+
+Po podglądzie dat początku krwawienia ustaw liczbę dni i nasilenie dla każdej z trzech faz: początku, środka i końca. Wartości początkowe są tylko propozycją. Eksport nie zawiera nasilenia dla poszczególnych dni, dlatego ten sam skonfigurowany profil zostanie zastosowany do każdego zaimportowanego początku. Długość profilu określa liczbę utworzonych dni krwawienia; daty końca z eksportu służą wyłącznie do oszacowania średniej długości. Import nie nadpisuje innych obserwacji zapisanych dla tych samych dat.
 
 ## Prywatność i kopie danych
 

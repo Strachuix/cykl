@@ -13,6 +13,9 @@ import {
 import {
   deleteLog, getCycles, getLogs, getSettings, persistTimeline, replaceAllData, saveLog, saveSettings,
 } from '../storage/database';
+import {
+  buildBleedingProfileLogs, parsePeriodCalendarExports, type BleedingProfile, type PeriodCalendarImport,
+} from '../storage/periodCalendarImport';
 import { hashPin, verifyPin } from '../storage/pin';
 
 type Screen = 'today' | 'calendar' | 'chart' | 'cycles';
@@ -40,6 +43,9 @@ const mucusAppearanceLabels: Record<string, string> = {
 const lhLabels: Record<string, string> = {
   negative: 'Ujemny', low: 'Niski', high: 'Wysoki', peak: 'Szczyt', positive: 'Dodatni',
 };
+const bleedingProfileLabels: Record<string, string> = {
+  spotting: 'Plamienie', light: 'Lekkie', medium: 'Średnie', heavy: 'Obfite',
+};
 
 let settings: UserSettings = { ...DEFAULT_SETTINGS };
 let logs: DailyLog[] = [];
@@ -52,6 +58,8 @@ let selectedEntrySections = new Set<string>();
 let unlocked = false;
 let csvHeaders: string[] = [];
 let csvRows: string[][] = [];
+let pendingPeriodImport: PeriodCalendarImport | null = null;
+let periodBleedingProfile: BleedingProfile | null = null;
 let notice = '';
 let noticeIsError = false;
 
@@ -410,7 +418,9 @@ function renderCycles(): string {
     </section>
     <section class="card tools-card"><p class="eyebrow">HISTORICALNE DANE</p><h2>Dodaj lub przenieś obserwacje</h2>
       <label class="field">Daty początków miesiączki, po jednej w wierszu<textarea id="bulk-dates" rows="3" placeholder="2025-01-12&#10;2025-02-10"></textarea></label><button class="button button-secondary" data-action="add-period-dates">Dodaj daty</button>
-      <div class="divider"></div><div class="button-row"><button class="button button-secondary" data-action="export-json">${icon('download')} Eksportuj JSON</button><label class="button button-secondary file-button">${icon('upload')} Importuj JSON<input id="json-file" type="file" accept=".json,application/json" /></label></div>
+      <div class="divider"></div><div class="button-row"><button class="button button-secondary" data-action="export-json">${icon('download')} Eksportuj JSON</button><label class="button button-secondary file-button">${icon('upload')} Importuj JSON<input id="json-file" type="file" accept=".json,application/json" multiple /></label></div>
+      <p class="import-help">Możesz wybrać własny eksport Cyklu albo pliki <code>cyclesData_device.json</code> i <code>dayEntries_device.json</code> z poprzedniej aplikacji. Plik ustawień jest opcjonalny; dane konta i urządzenia nie są potrzebne.</p>
+      ${renderPeriodCalendarImport()}
       <div class="divider"></div><label class="field">Wklej CSV (nagłówek wymagany)<textarea id="csv-input" rows="4" placeholder="date,temperature,bleeding,periodStart,note"></textarea></label><button class="button button-secondary" data-action="parse-csv">Wczytaj podgląd CSV</button>
       ${csvHeaders.length ? `<div class="csv-mapping"><p class="eyebrow">MAPOWANIE KOLUMN</p>${[['date', 'Data'], ['temperature', 'Temperatura °C'], ['bleeding', 'Krwawienie'], ['periodStart', 'Dzień 1'], ['note', 'Notatka']].map(([key, label]) => `<label class="field">${label}<select data-csv-map="${key}"><option value="">Pomiń</option>${csvHeaders.map((header, index) => `<option value="${index}" ${header.toLowerCase() === key.toLowerCase() ? 'selected' : ''}>${esc(header)}</option>`).join('')}</select></label>`).join('')}<div class="table-wrap"><table><thead><tr>${csvHeaders.map((header) => `<th>${esc(header)}</th>`).join('')}</tr></thead><tbody>${csvPreview}</tbody></table></div><button class="button button-primary" data-action="import-csv">Importuj CSV</button></div>` : ''}
     </section>
@@ -427,6 +437,51 @@ function renderCycles(): string {
       <p class="disclaimer">Cykl to osobisty dziennik obserwacji, niecertyfikowane urządzenie medyczne ani samodzielna metoda antykoncepcji. Informacje i prognozy nie zastępują porady medycznej.</p>
       <button class="button button-danger" data-action="reset-data">Usuń wszystkie dane z tego urządzenia</button>
     </section>`;
+}
+
+function defaultBleedingProfile(averagePeriodDays: number): BleedingProfile {
+  const startDays = Math.min(2, averagePeriodDays);
+  const endDays = averagePeriodDays > startDays ? 1 : 0;
+  return {
+    startDays,
+    startLevel: 'heavy',
+    middleDays: averagePeriodDays - startDays - endDays,
+    middleLevel: 'medium',
+    endDays,
+    endLevel: 'light',
+  };
+}
+
+function renderPeriodCalendarImport(): string {
+  if (!pendingPeriodImport || !periodBleedingProfile) return '';
+  const levels = (selected: string) => selectOptions(bleedingProfileLabels, selected);
+  const phase = (
+    title: string,
+    key: 'start' | 'middle' | 'end',
+    days: number,
+    level: string,
+  ) => `<label class="profile-phase"><strong>${title}</strong><span class="profile-days"><input name="${key}Days" type="number" min="0" max="30" step="1" value="${days}" aria-label="Liczba dni: ${title}" /> dni</span><select name="${key}Level" aria-label="Nasilenie: ${title}">${levels(level)}</select></label>`;
+  const periods = pendingPeriodImport.periods;
+  const profileDays = periodBleedingProfile.startDays + periodBleedingProfile.middleDays + periodBleedingProfile.endDays;
+  const preview = periods.slice(0, 5).map((period) =>
+    `<li>${formatDate(period.startDate, { day: 'numeric', month: 'short', year: 'numeric' })}${period.endDate ? `–${formatDate(period.endDate, { day: 'numeric', month: 'short' })}` : ' · brak daty końca'}</li>`,
+  ).join('');
+  return `<section class="period-import-panel" aria-labelledby="period-import-title">
+    <div class="section-title"><div><p class="eyebrow">PODGLĄD IMPORTU</p><h3 id="period-import-title">Ustaw typowy przebieg krwawienia</h3></div><span class="count-pill">${periods.length} okresów</span></div>
+    <p class="import-help">Daty początku zostaną zachowane. Zamiast nieznanych poziomów z eksportu, Cykl utworzy dla każdego początku ten sam, edytowalny profil. Długość profilu wyznaczy liczbę importowanych dni krwawienia; daty końca z eksportu służą tylko do oszacowania średniej: <strong>${pendingPeriodImport.averagePeriodDays} dni</strong>.</p>
+    <details class="import-preview"><summary>Pokaż wykryte daty</summary><ul>${preview}${periods.length > 5 ? `<li>i ${periods.length - 5} kolejnych</li>` : ''}</ul></details>
+    <form id="period-import-form">
+      <div class="profile-grid">
+        ${phase('Początek', 'start', periodBleedingProfile.startDays, periodBleedingProfile.startLevel)}
+        ${phase('Środek', 'middle', periodBleedingProfile.middleDays, periodBleedingProfile.middleLevel)}
+        ${phase('Koniec', 'end', periodBleedingProfile.endDays, periodBleedingProfile.endLevel)}
+      </div>
+      <p class="profile-summary" data-profile-summary>Łącznie: ${profileDays} dni na okres</p>
+      <p class="import-help">Profil obowiązuje od dnia rozpoczęcia. Oryginalne poziomy krwawienia nie występują w tych plikach, więc wartości wstępne są tylko propozycją — sprawdź i zmień je przed importem. Inne zapisane obserwacje dla tych dat pozostaną bez zmian.</p>
+      <p class="period-import-error" role="alert"></p>
+      <div class="button-row"><button class="button button-primary" type="submit">${icon('upload')} Importuj ${periods.length} okresów</button><button class="button button-quiet" type="button" data-action="cancel-period-import">Anuluj</button></div>
+    </form>
+  </section>`;
 }
 
 function renderOnboarding(): void {
@@ -544,6 +599,11 @@ function bindEvents(): void {
     if (action === 'export-json') exportData();
     if (action === 'parse-csv') run(async () => parseCsv());
     if (action === 'import-csv') run(importCsv);
+    if (action === 'cancel-period-import') {
+      pendingPeriodImport = null;
+      periodBleedingProfile = null;
+      render();
+    }
     if (action === 'reset-data') resetData();
   }));
   app.querySelector<HTMLFormElement>('#daily-form')?.addEventListener('submit', (event) => {
@@ -555,9 +615,45 @@ function bindEvents(): void {
     run(() => saveSettingsForm(event.currentTarget as HTMLFormElement));
   });
   app.querySelector<HTMLInputElement>('#json-file')?.addEventListener('change', (event) => {
-    const file = (event.currentTarget as HTMLInputElement).files?.[0];
-    if (!file) return;
-    run(async () => importJson(await file.text()));
+    const files = Array.from((event.currentTarget as HTMLInputElement).files ?? []);
+    if (!files.length) return;
+    run(async () => {
+      const parsed = await Promise.all(files.map(async (file) => JSON.parse(await file.text()) as unknown));
+      const nativeExports = parsed.filter((item): item is { logs: unknown[] } =>
+        typeof item === 'object' && item !== null && 'logs' in item && Array.isArray(item.logs));
+      if (nativeExports.length) {
+        if (parsed.length !== 1 || nativeExports.length !== 1) {
+          throw new Error('Eksport Cyklu wybierz osobno, bez plików z innej aplikacji.');
+        }
+        await importJson(await files[0]!.text());
+        return;
+      }
+      pendingPeriodImport = parsePeriodCalendarExports(parsed);
+      periodBleedingProfile = defaultBleedingProfile(pendingPeriodImport.averagePeriodDays);
+      notice = '';
+      render();
+    });
+  });
+  app.querySelector<HTMLFormElement>('#period-import-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    void importPeriodCalendarProfile(form).catch((error: unknown) => {
+      console.error('Import okresów nie powiódł się.', error);
+      const errorElement = app.querySelector<HTMLElement>('.period-import-error');
+      if (errorElement) errorElement.textContent =
+        error instanceof Error ? error.message : 'Import nie powiódł się. Sprawdź ustawienia i spróbuj ponownie.';
+    });
+  });
+  app.querySelector<HTMLFormElement>('#period-import-form')?.addEventListener('input', (event) => {
+    const form = event.currentTarget as HTMLFormElement;
+    const data = new FormData(form);
+    const days = ['startDays', 'middleDays', 'endDays'].map((name) => Number(data.get(name)));
+    if (days.every((value) => Number.isInteger(value) && value >= 0 && value <= 30)) {
+      app.querySelector<HTMLElement>('[data-profile-summary]')!.textContent =
+        `Łącznie: ${days.reduce((sum, value) => sum + value, 0)} dni na okres`;
+    }
+    const errorElement = app.querySelector<HTMLElement>('.period-import-error');
+    if (errorElement) errorElement.textContent = '';
   });
   app.querySelectorAll<HTMLInputElement>('input[type="radio"][name="bleedingLevel"]').forEach((input) => input.addEventListener('change', () => {
     input.closest('.pill-group')?.querySelectorAll('.pill').forEach((pill) => pill.classList.remove('selected'));
@@ -735,6 +831,44 @@ async function importJson(value: string): Promise<void> {
   cycles = await getCycles();
   setTheme(settings.themeMode);
   showNotice(`Zaimportowano ${incoming.length} wpisów. Daty z pliku zastąpiły istniejące wpisy.`);
+}
+
+async function importPeriodCalendarProfile(formElement: HTMLFormElement): Promise<void> {
+  if (!pendingPeriodImport) throw new Error('Najpierw wybierz pliki eksportu.');
+  const form = new FormData(formElement);
+  const profile: BleedingProfile = {
+    startDays: Number(form.get('startDays')),
+    startLevel: periodLevel(form.get('startLevel')),
+    middleDays: Number(form.get('middleDays')),
+    middleLevel: periodLevel(form.get('middleLevel')),
+    endDays: Number(form.get('endDays')),
+    endLevel: periodLevel(form.get('endLevel')),
+  };
+  const importedLogs = buildBleedingProfileLogs(pendingPeriodImport.periods, profile);
+  const merged = new Map(logs.map((log) => [log.logDate, log]));
+  importedLogs.forEach((entry) => {
+    const existing = merged.get(entry.logDate) ?? emptyDailyLog(entry.logDate);
+    merged.set(entry.logDate, {
+      ...existing,
+      bleedingLevel: entry.bleedingLevel,
+      isPeriodStart: existing.isPeriodStart || entry.isPeriodStart,
+    });
+  });
+  const periodCount = pendingPeriodImport.periods.length;
+  const dayCount = importedLogs.length;
+  await persistTimeline([...merged.values()], settings);
+  logs = await getLogs();
+  cycles = await getCycles();
+  pendingPeriodImport = null;
+  periodBleedingProfile = null;
+  showNotice(`Zaimportowano ${periodCount} okresów i ${dayCount} dni według wybranego profilu. Pozostałe obserwacje zachowano.`);
+}
+
+function periodLevel(value: FormDataEntryValue | null): Exclude<BleedingLevel, 'none'> {
+  if (typeof value === 'string' && Object.hasOwn(bleedingProfileLabels, value)) {
+    return value as Exclude<BleedingLevel, 'none'>;
+  }
+  throw new Error('Wybierz prawidłowe nasilenie krwawienia dla każdej fazy.');
 }
 
 function parseCsv(): void {
