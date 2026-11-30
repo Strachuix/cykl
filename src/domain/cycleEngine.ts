@@ -197,3 +197,36 @@ export function predictCycle(
     },
   };
 }
+
+export function getPredictedCyclePhase(
+  cycles: Cycle[],
+  prediction: CyclePrediction,
+  date: string,
+  asOfDate: string,
+): { period: boolean; fertile: boolean; ovulation: boolean } {
+  const noPhase = { period: false, fertile: false, ovulation: false };
+  const latest = cycles.at(-1);
+  if (!latest || date < asOfDate || date < latest.startDate) return noPhase;
+
+  const cycleLength = Math.max(1, Math.round(prediction.averageLength));
+  const recordedPeriodLengths = cycles
+    .filter((cycle) => cycle.lengthDays !== null && cycle.bleedingDays > 1)
+    .slice(-6)
+    .map((cycle) => cycle.bleedingDays);
+  const periodLength = Math.min(cycleLength, recordedPeriodLengths.length ? Math.round(median(recordedPeriodLengths)) : 5);
+  const dayOffset = Math.floor((dateMs(date) - dateMs(latest.startDate)) / DAY_MS);
+  const cycleIndex = Math.floor(dayOffset / cycleLength);
+  const cycleDay = dayOffset % cycleLength + 1;
+  const ovulationDay = cycleIndex === 0 && latest.confirmedOvulationDay !== null
+    ? latest.confirmedOvulationDay
+    : prediction.ovulationDay;
+  const ovulationConfirmed = cycleIndex === 0 && latest.confirmedOvulationDay !== null;
+
+  return {
+    period: cycleDay <= periodLength,
+    fertile: !ovulationConfirmed &&
+      cycleDay >= prediction.fertileWindow.startDay &&
+      cycleDay <= prediction.fertileWindow.endDay,
+    ovulation: cycleDay === ovulationDay,
+  };
+}

@@ -5,7 +5,7 @@ import {
   faNoteSticky, faPlus, faSun, faTemperatureHalf, faUpload, faVial, faWaveSquare, faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { getFertilityStatus, predictCycle } from '../domain/cycleEngine';
+import { getFertilityStatus, getPredictedCyclePhase, predictCycle } from '../domain/cycleEngine';
 import {
   DEFAULT_SETTINGS, emptyDailyLog, type BleedingLevel, type Cycle, type DailyLog, type GoalMode,
   type ThemeMode, type UserSettings,
@@ -343,24 +343,23 @@ function renderCalendar(): string {
   const startOffset = (firstDay.getDay() + 6) % 7;
   const gridStart = new Date(year!, month! - 1, 1 - startOffset);
   const prediction = predictCycle(cycles, settings.defaultLutealDays, settings.cycleLookbackN, settings.goalMode);
+  const today = new Date().toISOString().slice(0, 10);
   const days = Array.from({ length: 42 }, (_, index) => {
     const date = new Date(gridStart);
     date.setDate(gridStart.getDate() + index);
     const key = date.toISOString().slice(0, 10);
     const entry = logs.find((log) => log.logDate === key);
-    const cycle = cycles.find((item) => key >= item.startDate && (!item.endDate || key <= item.endDate));
-    const day = cycle ? Math.floor((Date.parse(`${key}T00:00:00Z`) - Date.parse(`${cycle.startDate}T00:00:00Z`)) / 86_400_000) + 1 : null;
-    const fertile = day !== null && day >= prediction.fertileWindow.startDay && day <= prediction.fertileWindow.endDay;
-    const ovulationDay = cycle ? prediction.ovulationDay : null;
-    return `<button class="calendar-day ${date.getMonth() === month! - 1 ? '' : 'outside'} ${key === selectedDate ? 'chosen' : ''} ${entry?.isPeriodStart || (entry && ['light', 'medium', 'heavy'].includes(entry.bleedingLevel)) ? 'has-bleeding' : ''} ${fertile ? 'predicted-fertile' : ''}" data-date="${key}" aria-label="${formatDate(key)}${entry?.bbt ? `, ${temperatureForUi(entry.bbt.temperatureC)}°` : ''}"><span>${date.getDate()}</span>${entry || (day === ovulationDay) ? `<i class="day-dots">${entry?.bbt ? '<b class="dot dot-temp"></b>' : ''}${entry?.mucus && entry.mucus.fertilityGrade > 0 ? '<b class="dot dot-mucus"></b>' : ''}${entry?.lhTests.length ? '<b class="dot dot-lh"></b>' : ''}${day === ovulationDay ? '<b class="dot dot-ovulation"></b>' : ''}</i>` : ''}</button>`;
+    const phase = getPredictedCyclePhase(cycles, prediction, key, today);
+    const hasBleeding = entry?.isPeriodStart || (entry && ['light', 'medium', 'heavy'].includes(entry.bleedingLevel));
+    return `<button class="calendar-day ${date.getMonth() === month! - 1 ? '' : 'outside'} ${key === selectedDate ? 'chosen' : ''} ${hasBleeding ? 'has-bleeding' : ''} ${phase.period ? 'predicted-period' : ''} ${phase.fertile ? 'predicted-fertile' : ''}" data-date="${key}" aria-label="${formatDate(key)}${phase.period ? ', przewidywane krwawienie' : ''}${phase.fertile ? ', prognozowane okno płodne' : ''}${phase.ovulation ? ', prognozowana owulacja' : ''}${entry?.bbt ? `, ${temperatureForUi(entry.bbt.temperatureC)}°` : ''}"><span>${date.getDate()}</span>${entry || phase.ovulation ? `<i class="day-dots">${entry?.bbt ? '<b class="dot dot-temp"></b>' : ''}${entry?.mucus && entry.mucus.fertilityGrade > 0 ? '<b class="dot dot-mucus"></b>' : ''}${entry?.lhTests.length ? '<b class="dot dot-lh"></b>' : ''}${phase.ovulation ? '<b class="dot dot-ovulation"></b>' : ''}</i>` : ''}</button>`;
   });
   const selected = logs.find((entry) => entry.logDate === selectedDate);
-  return `<section class="page-heading"><p class="eyebrow">TWÓJ MIESIĄC</p><h1>Kalendarz</h1><p class="subheading">Wybierz dzień, aby zobaczyć jego obserwacje.</p></section>
+  return `<section class="page-heading"><p class="eyebrow">TWÓJ MIESIĄC</p><h1>Kalendarz</h1><p class="subheading">Wybierz dzień, aby zobaczyć obserwacje. Prognozy są orientacyjne i nie stanowią metody antykoncepcji.</p></section>
     <section class="card calendar-card">
       <div class="calendar-toolbar"><button class="icon-button" data-action="month-prev" aria-label="Poprzedni miesiąc">${icon('chevron-left')}</button><h2>${new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric' }).format(firstDay)}</h2><button class="icon-button" data-action="month-next" aria-label="Następny miesiąc">${icon('chevron-right')}</button></div>
       <div class="calendar-grid weekday-row">${['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'].map((day) => `<span>${day}</span>`).join('')}</div>
       <div class="calendar-grid">${days.join('')}</div>
-      <div class="calendar-legend"><span><i class="legend-dot period"></i>Krwawienie</span><span><i class="legend-dot fertile"></i>Okno prognozowane</span><span><i class="legend-dot dot-temp"></i>Pomiar</span></div>
+      <div class="calendar-legend"><span><i class="legend-dot period"></i>Krwawienie</span><span><i class="legend-dot period predicted"></i>Miesiączka · prognoza</span><span><i class="legend-dot fertile"></i>Okno płodne · prognoza</span><span><i class="legend-dot dot-ovulation"></i>Owulacja · prognoza</span><span><i class="legend-dot dot-temp"></i>Pomiar</span></div>
     </section>
     <section class="card selected-day"><p class="eyebrow">WYBRANY DZIEŃ</p><h2>${formatDate(selectedDate)}</h2><p>${selected ? `${selected.bleedingLevel !== 'none' ? `Krwawienie: ${bleedingOptions.find(([value]) => value === selected.bleedingLevel)?.[1]}. ` : ''}${selected.bbt ? `Temperatura: ${temperatureForUi(selected.bbt.temperatureC)}°${settings.tempUnit}. ` : ''}${selected.lhTests.length ? `Testy LH: ${selected.lhTests.length}. ` : ''}${selected.dailyNote ? esc(selected.dailyNote) : ''}` : 'Brak zapisanego wpisu.'}</p><button class="button button-secondary" data-action="edit-selected">Otwórz wpis dnia ${icon('arrow')}</button></section>`;
 }
