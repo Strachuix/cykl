@@ -170,7 +170,7 @@ function render(): void {
   app.innerHTML = `
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="#" aria-label="Rytm — strona główna"><span class="brand-mark">${icon('wave')}</span><span>rytm</span></a>
+        <a class="brand" href="#" aria-label="Cykl — strona główna"><span class="brand-mark">${icon('wave')}</span><span>cykl</span></a>
         <div class="header-meta">${activeCycle ? `Cykl ${activeCycle.cycleNumber} <span>·</span> Dzień ${day}` : 'Twój dziennik obserwacji'}</div>
         <button class="icon-button" data-action="theme" aria-label="Zmień motyw" title="Zmień motyw">${icon('contrast')}</button>
       </header>
@@ -212,7 +212,7 @@ function renderToday(cycle: Cycle | undefined, day: number | null): string {
   return `
     <section class="page-heading">
       <p class="eyebrow">${formatDate(selectedDate)}</p>
-      <h1>Dziś, w Twoim rytmie.</h1>
+      <h1>Dziś, z uwagą.</h1>
       <p class="subheading">Zapisz tylko to, co chcesz dziś zaobserwować.</p>
     </section>
     <section class="cycle-summary card">
@@ -269,7 +269,7 @@ function renderToday(cycle: Cycle | undefined, day: number | null): string {
       <div class="form-actions" ${selectedEntrySections.size ? '' : 'hidden'}><button class="button button-primary" type="submit">Zapisz wybrane obserwacje ${icon('check')}</button></div>
     </form>
     ${logs.some((entry) => entry.logDate === selectedDate) ? '<div class="entry-delete"><button class="button button-quiet danger-text" type="button" data-action="delete-log">Usuń cały wpis z tego dnia</button></div>' : ''}
-    <p class="disclaimer">Rytm jest osobistym dziennikiem obserwacji, niecertyfikowanym urządzeniem medycznym ani samodzielną metodą antykoncepcji. Prognozy nie zastępują konsultacji z osobą wykonującą zawód medyczny.</p>`;
+    <p class="disclaimer">Cykl jest osobistym dziennikiem obserwacji, niecertyfikowanym urządzeniem medycznym ani samodzielną metodą antykoncepcji. Prognozy nie zastępują konsultacji z osobą wykonującą zawód medyczny.</p>`;
 }
 
 function prepareSelectedEntrySections(log: DailyLog): void {
@@ -414,7 +414,7 @@ function renderCycles(): string {
       <div class="divider"></div><label class="field">Wklej CSV (nagłówek wymagany)<textarea id="csv-input" rows="4" placeholder="date,temperature,bleeding,periodStart,note"></textarea></label><button class="button button-secondary" data-action="parse-csv">Wczytaj podgląd CSV</button>
       ${csvHeaders.length ? `<div class="csv-mapping"><p class="eyebrow">MAPOWANIE KOLUMN</p>${[['date', 'Data'], ['temperature', 'Temperatura °C'], ['bleeding', 'Krwawienie'], ['periodStart', 'Dzień 1'], ['note', 'Notatka']].map(([key, label]) => `<label class="field">${label}<select data-csv-map="${key}"><option value="">Pomiń</option>${csvHeaders.map((header, index) => `<option value="${index}" ${header.toLowerCase() === key.toLowerCase() ? 'selected' : ''}>${esc(header)}</option>`).join('')}</select></label>`).join('')}<div class="table-wrap"><table><thead><tr>${csvHeaders.map((header) => `<th>${esc(header)}</th>`).join('')}</tr></thead><tbody>${csvPreview}</tbody></table></div><button class="button button-primary" data-action="import-csv">Importuj CSV</button></div>` : ''}
     </section>
-    <section class="card settings-card"><p class="eyebrow">DOPASUJ RYTM</p><h2>Ustawienia</h2>
+    <section class="card settings-card"><p class="eyebrow">USTAWIENIA APLIKACJI</p><h2>Ustawienia</h2>
       <form id="settings-form">
         <label class="field">Cel obserwacji<select name="goalMode">${Object.entries(goalLabels).map(([value, label]) => `<option value="${value}" ${settings.goalMode === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
         <label class="field">Jednostka temperatury<select name="tempUnit"><option value="C" ${settings.tempUnit === 'C' ? 'selected' : ''}>Celsjusz (°C)</option><option value="F" ${settings.tempUnit === 'F' ? 'selected' : ''}>Fahrenheit (°F)</option></select></label>
@@ -424,15 +424,15 @@ function renderCycles(): string {
         <button class="button button-primary" type="submit">Zapisz ustawienia</button>
       </form>
       <details class="guide guide-large"><summary>Poradnik obserwacji</summary><ul><li><strong>BBT:</strong> mierz rano, przed wstaniem, po co najmniej 3–4 godzinach snu.</li><li><strong>Śluz:</strong> notuj odczucie i wygląd, wybierając najwyższą ocenę z dnia.</li><li><strong>Testy LH:</strong> zwykle wykonuj w ciągu dnia, ograniczając płyny przed badaniem.</li><li><strong>Dzień 1:</strong> zaznacz początek właściwego krwawienia, nie samego plamienia.</li></ul></details>
-      <p class="disclaimer">Rytm to osobisty dziennik obserwacji, niecertyfikowane urządzenie medyczne ani samodzielna metoda antykoncepcji. Informacje i prognozy nie zastępują porady medycznej.</p>
+      <p class="disclaimer">Cykl to osobisty dziennik obserwacji, niecertyfikowane urządzenie medyczne ani samodzielna metoda antykoncepcji. Informacje i prognozy nie zastępują porady medycznej.</p>
       <button class="button button-danger" data-action="reset-data">Usuń wszystkie dane z tego urządzenia</button>
     </section>`;
 }
 
 function renderOnboarding(): void {
   app.innerHTML = `<main class="onboarding">
-    <div class="onboarding-brand"><span class="brand-mark">${icon('wave')}</span><span>rytm</span></div>
-    <div class="onboarding-copy"><p class="eyebrow">TWOJE OBSERWACJE, TWOJE TEMPO</p><h1>Więcej uważności.<br/>Mniej zgadywania.</h1><p>Rytm to prywatny dziennik do codziennych obserwacji cyklu. Dane pozostają na tym urządzeniu.</p></div>
+    <div class="onboarding-brand"><span class="brand-mark">${icon('wave')}</span><span>cykl</span></div>
+    <div class="onboarding-copy"><p class="eyebrow">TWOJE OBSERWACJE, TWOJE TEMPO</p><h1>Więcej uważności.<br/>Mniej zgadywania.</h1><p>Cykl to prywatny dziennik do codziennych obserwacji. Dane pozostają na tym urządzeniu.</p></div>
     <form id="onboarding-form" class="card onboarding-form">
       <h2>Zacznijmy od Ciebie</h2>
       <label class="field">Jaki jest Twój cel?<select name="goalMode">${Object.entries(goalLabels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
@@ -467,7 +467,7 @@ function renderOnboarding(): void {
 }
 
 function renderLock(): void {
-  app.insertAdjacentHTML('beforeend', `<div class="lock-overlay"><form id="lock-form" class="card lock-card"><span class="brand-mark">${icon('wave')}</span><p class="eyebrow">PRYWATNY DZIENNIK</p><h1>Witaj z powrotem</h1><p>Wpisz swój PIN, aby otworzyć Rytm.</p><label class="field">PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" required autofocus /></label><p class="lock-error" aria-live="polite"></p><button class="button button-primary" type="submit">Odblokuj</button><button class="button button-danger" type="button" id="lock-reset">Resetuj aplikację i usuń dane</button></form></div>`);
+  app.insertAdjacentHTML('beforeend', `<div class="lock-overlay"><form id="lock-form" class="card lock-card"><span class="brand-mark">${icon('wave')}</span><p class="eyebrow">PRYWATNY DZIENNIK</p><h1>Witaj z powrotem</h1><p>Wpisz swój PIN, aby otworzyć Cykl.</p><label class="field">PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" required autofocus /></label><p class="lock-error" aria-live="polite"></p><button class="button button-primary" type="submit">Odblokuj</button><button class="button button-danger" type="button" id="lock-reset">Resetuj aplikację i usuń dane</button></form></div>`);
   document.querySelector<HTMLFormElement>('#lock-form')!.addEventListener('submit', (event) => {
     event.preventDefault();
     run(async () => {
@@ -709,7 +709,7 @@ function exportData(): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `rytm-eksport-${new Date().toISOString().slice(0, 10)}.json`;
+  anchor.download = `cykl-eksport-${new Date().toISOString().slice(0, 10)}.json`;
   anchor.click();
   URL.revokeObjectURL(url);
   showNotice('Przygotowano kopię JSON.');

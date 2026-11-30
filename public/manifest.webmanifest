@@ -1,6 +1,6 @@
 {
-  "name": "Rytm — dziennik cyklu",
-  "short_name": "Rytm",
+  "name": "Cykl — dziennik obserwacji",
+  "short_name": "Cykl",
   "description": "Prywatny dziennik obserwacji cyklu i temperatury.",
   "lang": "pl",
   "start_url": "./",

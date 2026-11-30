@@ -1,8 +1,8 @@
-# Rytm
+# Cykl
 
-Rytm to polskojęzyczny, offline-first dziennik obserwacji cyklu, temperatury podstawowej (BBT), śluzu szyjkowego, testów LH i objawów. Aplikacja działa w przeglądarce i może być publikowana statycznie w GitHub Pages.
+Cykl to polskojęzyczny, offline-first dziennik obserwacji cyklu, temperatury podstawowej (BBT), śluzu szyjkowego, testów LH i objawów. Aplikacja działa w przeglądarce i może być publikowana statycznie w GitHub Pages.
 
-> **Ważne:** Rytm jest osobistym dziennikiem obserwacji, a nie certyfikowanym urządzeniem medycznym. Prognozy nie zastępują porady medycznej. Aplikacja nie jest samodzielną metodą antykoncepcji.
+> **Ważne:** Cykl jest osobistym dziennikiem obserwacji, a nie certyfikowanym urządzeniem medycznym. Prognozy nie zastępują porady medycznej. Aplikacja nie jest samodzielną metodą antykoncepcji.
 
 ## Wymagania
 
