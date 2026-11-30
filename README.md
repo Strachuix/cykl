@@ -32,8 +32,8 @@ Wynikiem kompilacji jest katalog `dist/`. Aplikacja używa ścieżek względnych
 Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) uruchamia się po wypchnięciu zmian do gałęzi `main` albo ręcznie przez GitHub Actions. Wykonuje `npm ci`, `npm test` i `npm run build`, a następnie publikuje `dist/`.
 
 1. Wypchnij projekt do repozytorium GitHub na gałąź `main`.
-2. W ustawieniach repozytorium otwórz **Settings → Pages** i jako źródło wdrożenia wybierz **GitHub Actions**.
-3. Poczekaj na zakończenie workflow **Deploy to GitHub Pages**. Adres aplikacji znajdziesz w wyniku zadania wdrożeniowego.
+2. W ustawieniach repozytorium otwórz **Settings → Pages** i jako źródło wdrożenia wybierz **GitHub Actions**. To jednorazowe włączenie jest wymagane, zanim workflow będzie mógł utworzyć wdrożenie.
+3. Uruchom ponownie workflow **Deploy to GitHub Pages**. Adres aplikacji znajdziesz w wyniku zadania wdrożeniowego. Jeśli wdrożenie kończy się błędem 404, sprawdź ponownie źródło publikacji w **Settings → Pages**.
 
 ## Funkcje
 
