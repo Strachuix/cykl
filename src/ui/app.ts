@@ -535,7 +535,14 @@ function renderOnboarding(): void {
     renderOnboarding();
   });
   bindProfileInputUpdates();
-  app.querySelector<HTMLFormElement>('#onboarding-form')!.addEventListener('submit', (event) => {
+  const onboardingForm = app.querySelector<HTMLFormElement>('#onboarding-form')!;
+  onboardingForm.querySelector<HTMLSelectElement>('[name="goalMode"]')?.addEventListener('change', (event) => {
+    settings.goalMode = (event.currentTarget as HTMLSelectElement).value as GoalMode;
+  });
+  onboardingForm.querySelector<HTMLSelectElement>('[name="tempUnit"]')?.addEventListener('change', (event) => {
+    settings.tempUnit = (event.currentTarget as HTMLSelectElement).value as 'C' | 'F';
+  });
+  onboardingForm.addEventListener('submit', (event) => {
     event.preventDefault();
     const formElement = event.currentTarget as HTMLFormElement;
     const form = new FormData(formElement);
