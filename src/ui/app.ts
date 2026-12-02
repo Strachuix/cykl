@@ -11,11 +11,12 @@ import {
   type ThemeMode, type UserSettings,
 } from '../domain/types';
 import {
-  deleteLog, getCycles, getLogs, getSettings, persistTimeline, replaceAllData, saveLog, saveSettings,
+  deleteLog, getCycles, getLatestAutomaticBackup, getLogs, getSettings, persistTimeline, replaceAllData, saveLog, saveSettings,
 } from '../storage/database';
 import {
   buildBleedingProfileLogs, parsePeriodCalendarExports, type BleedingProfile, type PeriodCalendarImport,
 } from '../storage/periodCalendarImport';
+import { createPeriodCalendarExport } from '../storage/periodCalendarExport';
 import { readPeriodCalendarZip } from '../storage/periodCalendarZip';
 import { hashPin, verifyPin } from '../storage/pin';
 
@@ -435,9 +436,11 @@ function renderCycles(): string {
     </section>
     <section class="card tools-card" aria-labelledby="data-transfer-title">
       <p class="eyebrow">USTAWIENIA DANYCH</p><h2 id="data-transfer-title">Import i eksport danych</h2>
-      <div class="button-row"><button class="button button-secondary" data-action="export-json">${icon('download')} Eksportuj JSON</button><label class="button button-secondary file-button">${icon('upload')} Wybierz pliki<input id="json-file" type="file" accept=".json,.zip,application/json,application/zip" multiple /></label><button class="button button-secondary" type="button" data-action="load-import-files">Wczytaj</button></div>
+      <div class="button-row"><button class="button button-secondary" data-action="export-json">${icon('download')} Eksportuj pełną kopię JSON</button><button class="button button-secondary" data-action="export-period-json">${icon('download')} Eksportuj do formatu importu</button><label class="button button-secondary file-button">${icon('upload')} Wybierz pliki<input id="json-file" type="file" accept=".json,.zip,application/json,application/zip" multiple /></label><button class="button button-secondary" type="button" data-action="load-import-files">Wczytaj</button></div>
+      <button class="button button-secondary" type="button" data-action="export-auto-backup">${icon('download')} Pobierz ostatnią automatyczną kopię</button>
       <label class="field">Hasło do ZIP <span class="muted">(jeśli archiwum jest zaszyfrowane)</span><input id="zip-password" type="password" autocomplete="off" /></label>
-      <p class="import-help">Wybierz własny eksport Cyklu albo pliki <code>cyclesData_device.json</code> i <code>dayEntries_device.json</code> z poprzedniej aplikacji. Możesz wskazać je bezpośrednio lub dołączyć ZIP; dane konta i urządzenia nie są potrzebne.</p>
+      <p class="import-help">Pełna kopia JSON zachowuje wszystkie wpisy i ustawienia Cyklu. Eksport do formatu importu zawiera historię miesiączek zgodną z plikami <code>cyclesData_device.json</code> i <code>dayEntries_device.json</code>. Automatyczna kopia jest zapisywana lokalnie przy rozpoczęciu nowego cyklu (maksymalnie 12); pobierz ją, aby przechować poza przeglądarką.</p>
+      <p class="import-help">Możesz wskazać pliki z poprzedniej aplikacji bezpośrednio lub dołączyć ZIP; dane konta i urządzenia nie są potrzebne.</p>
       <p class="import-file-status import-help" id="import-file-status">Nie wybrano plików.</p>
       <p class="import-error" role="alert"></p>
       ${renderPeriodCalendarImport()}
@@ -736,6 +739,8 @@ function bindEvents(): void {
     });
     if (action === 'add-period-dates') run(addPeriodDates);
     if (action === 'export-json') exportData();
+    if (action === 'export-period-json') exportPeriodCalendarData();
+    if (action === 'export-auto-backup') run(exportLatestAutomaticBackup);
     if (action === 'load-import-files') void loadSelectedImportFiles().catch(showImportError);
     if (action === 'parse-csv') run(async () => parseCsv());
     if (action === 'import-csv') run(importCsv);
@@ -913,14 +918,34 @@ async function addPeriodDates(): Promise<void> {
 }
 
 function exportData(): void {
-  const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), settings, logs }, null, 2)], { type: 'application/json' });
+  downloadJson({ version: 1, exportedAt: new Date().toISOString(), settings, logs }, `cykl-eksport-${new Date().toISOString().slice(0, 10)}.json`);
+  showNotice('Przygotowano pełną kopię JSON.');
+}
+
+function exportPeriodCalendarData(): void {
+  const exportedAt = new Date().toISOString().slice(0, 10);
+  downloadJson(createPeriodCalendarExport(logs, cycles), `cykl-import-okresy-${exportedAt}.json`);
+  showNotice('Przygotowano eksport w formacie importu okresów.');
+}
+
+async function exportLatestAutomaticBackup(): Promise<void> {
+  const backup = await getLatestAutomaticBackup();
+  if (!backup) throw new Error('Nie ma jeszcze automatycznej kopii. Zostanie utworzona po zapisaniu początku cyklu.');
+  downloadJson(
+    { version: 1, exportedAt: backup.createdAt, settings: backup.settings, logs: backup.logs },
+    `cykl-kopia-automatyczna-${backup.createdAt.slice(0, 10)}.json`,
+  );
+  showNotice('Pobrano ostatnią automatyczną kopię danych.');
+}
+
+function downloadJson(value: unknown, filename: string): void {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `cykl-eksport-${new Date().toISOString().slice(0, 10)}.json`;
+  anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
-  showNotice('Przygotowano kopię JSON.');
 }
 
 async function importJson(value: string): Promise<void> {
