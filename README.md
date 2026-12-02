@@ -52,11 +52,31 @@ Podczas pierwszego uruchomienia wybierz **Zaimportuj dane** zamiast wpisywać da
 
 Po podglądzie dat początku krwawienia ustaw liczbę dni i nasilenie dla każdej z trzech faz: początku, środka i końca. Wartości początkowe są tylko propozycją. Eksport nie zawiera nasilenia dla poszczególnych dni, dlatego ten sam skonfigurowany profil zostanie zastosowany do każdego zaimportowanego początku. Długość profilu określa liczbę utworzonych dni krwawienia; daty końca z eksportu służą wyłącznie do oszacowania średniej długości. Import nie nadpisuje innych obserwacji zapisanych dla tych samych dat.
 
+## Opcjonalne konto, synchronizacja i udostępnianie
+
+Cykl domyślnie działa lokalnie i nie wymaga konta. Aby włączyć konto oraz synchronizację, skonfiguruj Supabase:
+
+1. Utwórz bezpłatny projekt w [Supabase](https://supabase.com/) i włącz logowanie e-mail/hasło w ustawieniach Authentication.
+2. W SQL Editorze projektu wykonaj zawartość [`supabase/schema.sql`](supabase/schema.sql). Schemat ogranicza profile do właściciela przez RLS. Funkcja udostępniająca pozwala osobie z linkiem jedynie odczytać kopię; nie daje dostępu do konta.
+3. Skopiuj `.env.example` do `.env.local` i wpisz Project URL oraz klucz publiczny/publishable (anon) z ustawień projektu. Nie umieszczaj klucza `service_role` w aplikacji ani w repozytorium.
+4. Przy lokalnym uruchomieniu wykonaj ponownie `npm run dev`. Dla GitHub Pages dodaj `VITE_SUPABASE_URL` i `VITE_SUPABASE_ANON_KEY` jako Actions variables repozytorium i uruchom wdrożenie.
+5. Zarejestruj konto w **Cykle i ustawienia**. Wysyłanie i pobieranie kopii są ręczne; pobieranie zastępuje dane na urządzeniu po potwierdzeniu.
+
+W ustawieniach dostępne są trzy przykładowe bezpłatne usługi online:
+
+- **Supabase** — PostgreSQL, logowanie i Row Level Security w jednym projekcie. To dostawca obsługiwany przez obecną integrację Cyklu.
+- **Firebase** — Authentication i Cloud Firestore; dostęp do danych wymaga reguł Firestore ograniczających właściciela i wyłącznie odczyt partnera.
+- **Appwrite Cloud** — uwierzytelnianie i baza dokumentowa z uprawnieniami dla użytkowników.
+
+Bezpłatne limity, dostępność regionów i warunki usług mogą się zmieniać — sprawdź je przed wyborem. Dane o cyklu, płodności, objawach i notatkach są szczególnie wrażliwe; wybór dostawcy oznacza powierzenie mu kopii danych. PIN nie szyfruje kopii online.
+
+Link partnerski zawiera losowy sekret we fragmencie adresu (`#share=…`) i działa jak hasło: każda osoba, która go otrzyma, może przeglądać wszystkie wpisy zawarte w chwili utworzenia/odświeżenia linku. Fragment nie jest wysyłany w żądaniu do serwera strony. Partner nie może edytować ani synchronizować danych. Utworzenie nowego linku unieważnia poprzedni, a przycisk **Unieważnij link** odbiera dostęp. Nie publikuj linku ani nie przesyłaj go kanałem, któremu nie ufasz.
+
 ## Prywatność i kopie danych
 
-Wpisy i ustawienia są przechowywane lokalnie w IndexedDB przeglądarki. Aplikacja nie synchronizuje ich z serwerem. Eksportuj regularnie kopię JSON — po wyczyszczeniu danych przeglądarki lub utracie urządzenia odzyskanie wpisów może być niemożliwe.
+Wpisy i ustawienia są domyślnie przechowywane lokalnie w IndexedDB przeglądarki. Bez konfiguracji i ręcznego użycia synchronizacji Cykl nie wysyła ich na serwer. Eksportuj regularnie kopię JSON — po wyczyszczeniu danych przeglądarki lub utracie urządzenia odzyskanie wpisów może być niemożliwe.
 
-PIN jest przechowywany jako skrót wyprowadzony z solą, ale **nie szyfruje wpisów** ani nie zastępuje szyfrowania urządzenia. Każda osoba mająca dostęp do profilu przeglądarki może potencjalnie uzyskać dostęp do danych.
+Hasło konta obsługuje Supabase Auth; sesja jest zapamiętywana w tej przeglądarce. PIN jest przechowywany jako skrót wyprowadzony z solą, ale **nie szyfruje wpisów** ani nie zastępuje szyfrowania urządzenia. PIN nie jest wysyłany do Supabase. Każda osoba mająca dostęp do profilu przeglądarki może potencjalnie uzyskać dostęp do danych.
 
 ## Struktura projektu
 

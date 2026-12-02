@@ -18,6 +18,11 @@ import {
 } from '../storage/periodCalendarImport';
 import { readPeriodCalendarZip } from '../storage/periodCalendarZip';
 import { hashPin, verifyPin } from '../storage/pin';
+import {
+  createReadOnlyShare, currentCloudSession, isCloudConfigured, makeCloudProfile,
+  readCloudProfile, readSharedProfile, registerCloudAccount, revokeReadOnlyShare,
+  signInCloudAccount, signOutCloudAccount, writeCloudProfile,
+} from '../storage/cloud';
 
 type Screen = 'today' | 'calendar' | 'chart' | 'cycles';
 
@@ -65,8 +70,19 @@ let periodBleedingProfile: BleedingProfile | null = null;
 let selectedImportFiles: File[] = [];
 let notice = '';
 let noticeIsError = false;
+let createdShareUrl = '';
 
 export async function startApp(): Promise<void> {
+  const shareToken = new URLSearchParams(window.location.hash.slice(1)).get('share');
+  if (shareToken !== null) {
+    app.innerHTML = '<main class="onboarding"><p role="status">Wczytywanie udostępnionego podglądu…</p></main>';
+    try {
+      renderSharedProfile(await readSharedProfile(shareToken));
+    } catch (error) {
+      renderSharedProfileError(error);
+    }
+    return;
+  }
   settings = await getSettings();
   logs = await getLogs();
   cycles = await getCycles();
@@ -107,10 +123,11 @@ function renderPrivacyNotice(): void {
         <p class="eyebrow">TWOJE DANE · TWOJA PRYWATNOŚĆ</p>
         <h1 id="privacy-title">Zanim zaczniesz</h1>
         <div id="privacy-description" class="privacy-copy">
-          <p>Twoje obserwacje i ustawienia są zapisywane lokalnie w pamięci tej przeglądarki. Aplikacja nie wysyła ich na serwer ani nie synchronizuje między urządzeniami.</p>
+          <p>Twoje obserwacje są domyślnie zapisywane lokalnie w pamięci tej przeglądarki. Synchronizacja online jest opcjonalna i wymaga osobnego logowania oraz ręcznego wysłania danych.</p>
           <ul>
             <li>Każda osoba korzystająca z tego samego profilu przeglądarki może mieć dostęp do zapisanych danych.</li>
             <li>Kod PIN ogranicza dostęp w aplikacji, ale nie szyfruje danych.</li>
+            <li>Po włączeniu synchronizacji dane są przechowywane u wybranego dostawcy online. Link dla partnera działa jak hasło i daje dostęp do udostępnionego podglądu.</li>
             <li>Wyczyszczenie danych przeglądarki lub utrata urządzenia może bezpowrotnie usunąć wpisy. Eksportuj kopię JSON i przechowuj ją w bezpiecznym miejscu.</li>
           </ul>
         </div>
@@ -133,6 +150,38 @@ function renderPrivacyNotice(): void {
         button.disabled = false;
       });
   });
+}
+
+function renderSharedProfile(profile: { settings: UserSettings; logs: DailyLog[] }): void {
+  const entries = [...profile.logs].sort((a, b) => b.logDate.localeCompare(a.logDate));
+  const rows = entries.map((log) => {
+    const details = [
+      log.bleedingLevel !== 'none' ? `Krwawienie: ${bleedingOptions.find(([value]) => value === log.bleedingLevel)?.[1] ?? log.bleedingLevel}` : '',
+      log.isPeriodStart ? 'Dzień 1 cyklu' : '',
+      log.bbt ? `Temperatura: ${log.bbt.temperatureC.toFixed(2)}°C${log.bbt.isDisturbed ? ' (zaburzona)' : ''}` : '',
+      log.mucus && (log.mucus.sensation !== 'none' || log.mucus.appearance !== 'none')
+        ? `Śluz: ${mucusSensationLabels[log.mucus.sensation]}, ${mucusAppearanceLabels[log.mucus.appearance]}` : '',
+      log.lhTests.length ? `Testy LH: ${log.lhTests.map((test) => lhLabels[test.result] ?? test.result).join(', ')}` : '',
+      log.symptoms.length ? `Objawy: ${log.symptoms.map((symptom) => symptom.label).join(', ')}` : '',
+      log.dailyNote ? `Notatka: ${log.dailyNote}` : '',
+    ].filter(Boolean);
+    return `<article class="cycle-row"><div class="cycle-details"><strong>${formatDate(log.logDate)}</strong><span>${details.length ? details.map(esc).join(' · ') : 'Brak szczegółów wpisu.'}</span></div></article>`;
+  }).join('');
+  app.innerHTML = `<main class="onboarding shared-view">
+    <div class="onboarding-brand"><span class="brand-mark">${icon('wave')}</span><span>cykl</span></div>
+    <section class="card">
+      <p class="eyebrow">PODGLĄD TYLKO DO ODCZYTU</p>
+      <h1>Udostępniony dziennik</h1>
+      <p>Ten link umożliwia przeglądanie danych. Nie pozwala ich edytować. Właściciel może w każdej chwili unieważnić link.</p>
+      <p class="muted">${entries.length} wpisów</p>
+      <div class="cycle-list">${rows || '<p class="muted">Brak udostępnionych wpisów.</p>'}</div>
+    </section>
+  </main>`;
+}
+
+function renderSharedProfileError(error: unknown): void {
+  const message = error instanceof Error ? error.message : 'Nie udało się otworzyć udostępnionych danych.';
+  app.innerHTML = `<main class="onboarding"><section class="card"><p class="eyebrow">PODGLĄD PARTNERSKI</p><h1>Link niedostępny</h1><p role="alert">${esc(message)}</p><p>Poproś właściciela dziennika o nowy link, jeśli dostęp został wycofany.</p></section></main>`;
 }
 
 function esc(value: unknown): string {
@@ -410,7 +459,7 @@ function renderCycles(): string {
   const closed = cycles.filter((cycle) => cycle.lengthDays !== null);
   const prediction = predictCycle(cycles, settings.defaultLutealDays, settings.cycleLookbackN, settings.goalMode);
   const csvPreview = csvRows.slice(0, 4).map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('');
-  return `<section class="page-heading"><p class="eyebrow">TWOJE DANE · LOKALNIE NA URZĄDZENIU</p><h1>Cykle i ustawienia</h1><p class="subheading">Twoje obserwacje należą do Ciebie.</p></section>
+  return `<section class="page-heading"><p class="eyebrow">TWOJE DANE · LOKALNIE I OPCJONALNIE ONLINE</p><h1>Cykle i ustawienia</h1><p class="subheading">Twoje obserwacje należą do Ciebie.</p></section>
     <section class="stats-grid"><article class="card stat-card"><p class="eyebrow">ŚREDNIA DŁUGOŚĆ</p><strong>${Math.round(prediction.averageLength)} dni</strong><span>${closed.length} zamknięte cykle</span></article><article class="card stat-card"><p class="eyebrow">FAZA LUTEALNA</p><strong>${prediction.lutealDays} dni</strong><span>${cycles.some((cycle) => cycle.confirmedOvulationDay) ? 'na podstawie obserwacji' : 'wartość domyślna'}</span></article></section>
     <section class="card list-card"><div class="section-title"><div><p class="eyebrow">HISTORIA</p><h2>Twoje cykle</h2></div><span class="count-pill">${cycles.length}</span></div>
       ${cycles.length ? `<div class="cycle-list">${[...cycles].reverse().map((cycle) => `<article class="cycle-row"><span class="cycle-icon">${icon('wave')}</span><div class="cycle-details"><strong>Cykl ${cycle.cycleNumber} · ${formatDate(cycle.startDate)}</strong><span>${cycle.lengthDays === null ? 'W trakcie / brak długości' : `${cycle.lengthDays} dni`} · krwawienie ${cycle.bleedingDays} dni</span>${cycle.confirmedOvulationDay ? `<span>Potwierdzona owulacja: dzień ${cycle.confirmedOvulationDay}${cycle.ovulationMethod === 'symptothermal' ? ' · objawowo-termicznie' : ' · BBT'}</span>` : ''}</div>${cycle.isOutlier ? '<span class="outlier-pill">Nietypowa długość</span>' : ''}${cycle.startsNewSeriesAfterGap ? '<span class="outlier-pill">Nowa seria po przerwie</span>' : ''}</article>`).join('')}</div>` : '<p class="muted">Dodaj Dzień 1, aby rozpocząć historię cykli.</p>'}
@@ -433,6 +482,7 @@ function renderCycles(): string {
       <p class="disclaimer">Cykl to osobisty dziennik obserwacji, niecertyfikowane urządzenie medyczne ani samodzielna metoda antykoncepcji. Informacje i prognozy nie zastępują porady medycznej.</p>
       <button class="button button-danger" data-action="reset-data">Usuń wszystkie dane z tego urządzenia</button>
     </section>
+    ${renderCloudAccountPanel()}
     <section class="card tools-card" aria-labelledby="data-transfer-title">
       <p class="eyebrow">USTAWIENIA DANYCH</p><h2 id="data-transfer-title">Import i eksport danych</h2>
       <div class="button-row"><button class="button button-secondary" data-action="export-json">${icon('download')} Eksportuj JSON</button><label class="button button-secondary file-button">${icon('upload')} Wybierz pliki<input id="json-file" type="file" accept=".json,.zip,application/json,application/zip" multiple /></label><button class="button button-secondary" type="button" data-action="load-import-files">Wczytaj</button></div>
@@ -442,6 +492,31 @@ function renderCycles(): string {
       <p class="import-error" role="alert"></p>
       ${renderPeriodCalendarImport()}
     </section>`;
+}
+
+function renderCloudAccountPanel(): string {
+  if (!isCloudConfigured()) {
+    return `<section class="card cloud-card"><p class="eyebrow">KONTO I SYNCHRONIZACJA ONLINE</p><h2>Dane na różnych urządzeniach</h2><p>Opcjonalna synchronizacja wymaga skonfigurowania projektu Supabase. Instrukcje i inne darmowe propozycje znajdują się w README.</p></section>`;
+  }
+  const session = currentCloudSession();
+  return `<section class="card cloud-card">
+    <p class="eyebrow">KONTO I SYNCHRONIZACJA ONLINE</p><h2>Dane na różnych urządzeniach</h2>
+    <p>Wysyłanie i pobieranie odbywa się wyłącznie po kliknięciu. Dane zdrowotne przechowuje dostawca online; nie wysyłaj ich, jeśli nie akceptujesz tego ryzyka.</p>
+    ${session
+      ? `<p>Zalogowano jako <strong>${esc(session.email)}</strong>.</p>
+        <div class="button-row"><button class="button button-secondary" type="button" data-cloud-action="upload">Zapisz kopię online</button><button class="button button-secondary" type="button" data-cloud-action="download">Wczytaj kopię online</button></div>
+        <div class="divider"></div><p class="muted">Link daje wyłącznie dostęp do odczytu. Utworzenie nowego linku unieważni poprzedni.</p>
+        <div class="button-row"><button class="button button-secondary" type="button" data-cloud-action="share">Utwórz / odśwież link podglądu</button><button class="button button-danger" type="button" data-cloud-action="revoke">Unieważnij link</button><button class="button button-quiet" type="button" data-cloud-action="signout">Wyloguj</button></div>
+        ${createdShareUrl ? `<label class="field">Skopiuj i prześlij partnerowi ten link<input readonly value="${esc(createdShareUrl)}" /></label>` : ''}
+      `
+      : `<form class="cloud-login-form">
+        <label class="field">E-mail<input data-cloud-email type="email" autocomplete="email" /></label>
+        <label class="field">Hasło<input data-cloud-password type="password" autocomplete="current-password" /></label>
+        <div class="button-row"><button class="button button-primary" type="submit" data-cloud-action="signin">Zaloguj się</button><button class="button button-secondary" type="button" data-cloud-action="signup">Utwórz konto</button></div>
+      </form>`}
+    <p class="cloud-status" role="status"></p>
+    <p class="import-help">Kod PIN chroni tylko to urządzenie. Partnerzy uzyskują dostęp wyłącznie przez osobny link tylko do odczytu, który można unieważnić.</p>
+  </section>`;
 }
 
 function defaultBleedingProfile(averagePeriodDays: number): BleedingProfile {
@@ -496,7 +571,7 @@ function renderPeriodCalendarImport(standaloneForm = true): string {
 function renderOnboarding(): void {
   app.innerHTML = `<main class="onboarding">
     <div class="onboarding-brand"><span class="brand-mark">${icon('wave')}</span><span>cykl</span></div>
-    <div class="onboarding-copy"><p class="eyebrow">TWOJE OBSERWACJE, TWOJE TEMPO</p><h1>Więcej uważności.<br/>Mniej zgadywania.</h1><p>Cykl to prywatny dziennik do codziennych obserwacji. Dane pozostają na tym urządzeniu.</p></div>
+    <div class="onboarding-copy"><p class="eyebrow">TWOJE OBSERWACJE, TWOJE TEMPO</p><h1>Więcej uważności.<br/>Mniej zgadywania.</h1><p>Cykl to prywatny dziennik. Dane pozostają lokalne, dopóki samodzielnie nie włączysz synchronizacji online.</p></div>
     <div class="onboarding-mode" role="group" aria-label="Sposób dodania danych">
       <button class="button ${onboardingMode === 'manual' ? 'button-primary' : 'button-secondary'}" type="button" data-onboarding-mode="manual" aria-pressed="${onboardingMode === 'manual'}">Wprowadź dane ręcznie</button>
       <button class="button ${onboardingMode === 'import' ? 'button-primary' : 'button-secondary'}" type="button" data-onboarding-mode="import" aria-pressed="${onboardingMode === 'import'}">Zaimportuj dane</button>
@@ -518,6 +593,13 @@ function renderOnboarding(): void {
       <button class="button button-primary" type="submit">${onboardingMode === 'manual' ? `Utwórz mój dziennik ${icon('arrow')}` : `${icon('upload')} Importuj dane i utwórz dziennik`}</button>
       <p class="disclaimer">To narzędzie nie jest wyrobem medycznym i nie powinno być używane jako samodzielna metoda antykoncepcji.</p>
     </form>
+    ${isCloudConfigured() ? `<section class="card cloud-card">
+      <p class="eyebrow">MASZ JUŻ KONTO?</p><h2>Odtwórz dane online</h2>
+      ${currentCloudSession()
+        ? `<p>Zalogowano jako ${esc(currentCloudSession()!.email)}.</p><button class="button button-secondary" type="button" data-cloud-action="download">Wczytaj profil online na to urządzenie</button><button class="button button-quiet" type="button" data-cloud-action="signout">Wyloguj</button>`
+        : `<form class="cloud-login-form"><label class="field">E-mail<input data-cloud-email type="email" autocomplete="email" required /></label><label class="field">Hasło<input data-cloud-password type="password" autocomplete="current-password" required /></label><button class="button button-secondary" type="submit" data-cloud-action="signin">Zaloguj się</button></form>`}
+      <p class="cloud-status" role="status"></p>
+    </section>` : ''}
   </main>`;
   app.querySelectorAll<HTMLButtonElement>('[data-onboarding-mode]').forEach((button) => button.addEventListener('click', () => {
     selectedImportFiles = [];
@@ -570,6 +652,7 @@ function renderOnboarding(): void {
       showNotice('Twój dziennik jest gotowy. Możesz teraz dodać obserwację.');
     })().catch(showOnboardingError);
   });
+  bindCloudControls();
 }
 
 function showOnboardingError(error: unknown): void {
@@ -756,6 +839,7 @@ function bindEvents(): void {
     run(() => saveSettingsForm(event.currentTarget as HTMLFormElement));
   });
   bindImportFileSelection();
+  bindCloudControls();
   app.querySelector<HTMLFormElement>('#period-import-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
@@ -771,6 +855,106 @@ function bindEvents(): void {
     input.closest('.pill-group')?.querySelectorAll('.pill').forEach((pill) => pill.classList.remove('selected'));
     input.closest('.pill')?.classList.add('selected');
   }));
+}
+
+function bindCloudControls(): void {
+  app.querySelectorAll<HTMLFormElement>('.cloud-login-form').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | null;
+      runCloudAction(submitter?.dataset.cloudAction ?? 'signin');
+    });
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-cloud-action][type="button"]').forEach((button) => {
+    button.addEventListener('click', () => runCloudAction(button.dataset.cloudAction ?? ''));
+  });
+}
+
+function runCloudAction(action: string): void {
+  void handleCloudAction(action).catch((error: unknown) => {
+    console.error('Operacja konta nie powiodła się.', error);
+    setCloudStatus(error instanceof Error ? error.message : 'Operacja konta nie powiodła się.');
+  });
+}
+
+async function handleCloudAction(action: string): Promise<void> {
+  const email = app.querySelector<HTMLInputElement>('[data-cloud-email]')?.value.trim() ?? '';
+  const password = app.querySelector<HTMLInputElement>('[data-cloud-password]')?.value ?? '';
+  if (action === 'signup' || action === 'signin') {
+    if (!email || !password) throw new Error('Wpisz adres e-mail i hasło.');
+    if (action === 'signup') {
+      const session = await registerCloudAccount(email, password);
+      if (!session) {
+        render();
+        setCloudStatus('Konto utworzono. Potwierdź adres e-mail, a następnie zaloguj się.');
+        return;
+      }
+    } else {
+      await signInCloudAccount(email, password);
+    }
+    createdShareUrl = '';
+    if (settings.onboardingComplete) render();
+    else renderOnboarding();
+    setCloudStatus('Zalogowano. Wczytaj istniejący profil albo utwórz nowy dziennik.');
+    return;
+  }
+  if (action === 'signout') {
+    await signOutCloudAccount();
+    createdShareUrl = '';
+    if (settings.onboardingComplete) render();
+    else renderOnboarding();
+    return;
+  }
+  if (action === 'upload') {
+    if (!confirm('Wysłać wszystkie zapisane obserwacje i ustawienia na serwer online? PIN urządzenia nie zostanie wysłany.')) return;
+    await writeCloudProfile(makeCloudProfile(settings, logs));
+    setCloudStatus('Kopia online została zaktualizowana.');
+    return;
+  }
+  if (action === 'download') {
+    if (!confirm('Zastąpić dane na tym urządzeniu kopią online? Zapisz osobno te dane, jeśli chcesz je zachować.')) return;
+    const profile = await readCloudProfile();
+    if (!profile) throw new Error('Na koncie nie ma jeszcze kopii online.');
+    settings = {
+      ...profile.settings,
+      pinEnabled: settings.pinEnabled,
+      pinSalt: settings.pinSalt,
+      pinHash: settings.pinHash,
+      privacyNoticeAcknowledged: settings.privacyNoticeAcknowledged,
+      onboardingComplete: true,
+    };
+    await replaceAllData(profile.logs, settings);
+    logs = await getLogs();
+    cycles = await getCycles();
+    setTheme(settings.themeMode);
+    unlocked = !settings.pinEnabled;
+    screen = 'today';
+    render();
+    if (settings.pinEnabled) renderLock();
+    else showNotice('Profil online został wczytany na to urządzenie.');
+    return;
+  }
+  if (action === 'share') {
+    if (!confirm('Utworzyć link, przez który każda osoba go posiadająca będzie mogła przeglądać wszystkie wpisy w aktualnej kopii online? Możesz unieważnić link w dowolnej chwili.')) return;
+    const url = await createReadOnlyShare(makeCloudProfile(settings, logs));
+    createdShareUrl = url;
+    render();
+    setCloudStatus('Link jest aktywny. Skopiuj go i prześlij partnerowi.');
+    return;
+  }
+  if (action === 'revoke') {
+    if (!confirm('Unieważnić link partnera? Osoby używające go stracą dostęp.')) return;
+    await revokeReadOnlyShare();
+    createdShareUrl = '';
+    render();
+    setCloudStatus('Każdy aktywny link został unieważniony.');
+  }
+}
+
+function setCloudStatus(message: string): void {
+  const status = app.querySelector<HTMLElement>('.cloud-status');
+  if (status) status.textContent = message;
+  else showNotice(message);
 }
 
 function moveDate(amount: number): void {
