@@ -168,6 +168,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .calendar-day.outside { color: var(--text-muted); opacity: .48; }
 .calendar-day.chosen { border-color: var(--accent); }
 .calendar-day.has-bleeding { background: var(--calendar-period-bg); color: var(--calendar-period-text); }
+.calendar-day.predicted-period:not(.has-bleeding) { background: var(--calendar-period-bg); outline: 1px dashed var(--calendar-period-text); outline-offset: -3px; }
 .calendar-day.predicted-fertile:not(.has-bleeding) { background: var(--calendar-fertile-bg); }
 .calendar-day .dot-mucus { background: #C98948; }
 .calendar-day .dot-lh { background: #4F8361; }
@@ -181,6 +182,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .calendar-legend span, .chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .calendar-legend .legend-dot, .chart-legend .legend-dot { width: 8px; height: 8px; }
 .legend-dot.period, .dot-temp { background: var(--accent); }
+.legend-dot.predicted { outline: 1px dashed var(--calendar-period-text); outline-offset: 1px; }
 .legend-dot.fertile { background: var(--calendar-fertile-marker); }
 .selected-day h2 { margin-bottom: 7px; }
 .selected-day p:not(.eyebrow) { color: var(--text-muted); font-size: 12px; line-height: 1.6; }

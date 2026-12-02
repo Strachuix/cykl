@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getFertilityStatus, predictCycle, rebuildCyclesFromLogs } from './cycleEngine';
+import { getFertilityStatus, getPredictedCyclePhase, predictCycle, rebuildCyclesFromLogs } from './cycleEngine';
 import { emptyDailyLog, type Cycle, type DailyLog } from './types';
 
 function makeCycle(startDate = '2025-01-01'): Cycle {
@@ -41,6 +41,44 @@ describe('cycle engine', () => {
     expect(cycles[3]?.lengthDays).toBe(55);
     expect(cycles[3]?.isOutlier).toBe(true);
     expect(predictCycle(cycles).averageLength).toBe(24);
+  });
+
+  it('projects bleeding, fertile days, and ovulation into upcoming cycles only', () => {
+    const cycles = rebuildCyclesFromLogs([
+      log('2025-01-01', { isPeriodStart: true, bleedingLevel: 'medium' }),
+      log('2025-01-02', { bleedingLevel: 'light' }),
+      log('2025-01-03', { bleedingLevel: 'light' }),
+      log('2025-01-29', { isPeriodStart: true, bleedingLevel: 'medium' }),
+      log('2025-01-30', { bleedingLevel: 'light' }),
+      log('2025-01-31', { bleedingLevel: 'light' }),
+    ]).cycles;
+    const prediction = {
+      averageLength: 28, confidence: 'high' as const, lutealDays: 14, ovulationDay: 14,
+      fertileWindow: { startDay: 9, endDay: 15 },
+    };
+
+    expect(getPredictedCyclePhase(cycles, prediction, '2025-02-26', '2025-02-01')).toEqual({
+      period: true, fertile: false, ovulation: false,
+    });
+    expect(getPredictedCyclePhase(cycles, prediction, '2025-03-06', '2025-02-01')).toEqual({
+      period: false, fertile: true, ovulation: false,
+    });
+    expect(getPredictedCyclePhase(cycles, prediction, '2025-03-11', '2025-02-01')).toEqual({
+      period: false, fertile: true, ovulation: true,
+    });
+    expect(getPredictedCyclePhase(cycles, prediction, '2025-02-01', '2025-02-01')).toEqual({
+      period: false, fertile: false, ovulation: false,
+    });
+    expect(getPredictedCyclePhase(cycles, prediction, '2025-01-30', '2025-02-01')).toEqual({
+      period: false, fertile: false, ovulation: false,
+    });
+
+    const sparseCycles = rebuildCyclesFromLogs([
+      log('2025-01-01', { isPeriodStart: true }),
+      log('2025-01-29', { isPeriodStart: true }),
+    ]).cycles;
+    expect(getPredictedCyclePhase(sparseCycles, prediction, '2025-02-02', '2025-01-30').period).toBe(true);
+    expect(getPredictedCyclePhase(sparseCycles, prediction, '2025-02-03', '2025-01-30').period).toBe(false);
   });
 
   it('rebuilds timeline after a backdated explicit Day 1 edit', () => {
