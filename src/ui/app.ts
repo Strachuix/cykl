@@ -19,6 +19,7 @@ import {
 import { createPeriodCalendarExport } from '../storage/periodCalendarExport';
 import { readPeriodCalendarZip } from '../storage/periodCalendarZip';
 import { hashPin, verifyPin } from '../storage/pin';
+import { localDateKey } from './localDate';
 
 type Screen = 'today' | 'calendar' | 'chart' | 'cycles';
 
@@ -53,7 +54,7 @@ let settings: UserSettings = { ...DEFAULT_SETTINGS };
 let logs: DailyLog[] = [];
 let cycles: Cycle[] = [];
 let screen: Screen = 'today';
-let selectedDate = new Date().toISOString().slice(0, 10);
+let selectedDate = localDateKey(new Date());
 let selectedCycleId = '';
 let selectedEntryDate = '';
 let selectedEntrySections = new Set<string>();
@@ -344,11 +345,11 @@ function renderCalendar(): string {
   const startOffset = (firstDay.getDay() + 6) % 7;
   const gridStart = new Date(year!, month! - 1, 1 - startOffset);
   const prediction = predictCycle(cycles, settings.defaultLutealDays, settings.cycleLookbackN, settings.goalMode);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey(new Date());
   const days = Array.from({ length: 42 }, (_, index) => {
     const date = new Date(gridStart);
     date.setDate(gridStart.getDate() + index);
-    const key = date.toISOString().slice(0, 10);
+    const key = localDateKey(date);
     const entry = logs.find((log) => log.logDate === key);
     const phase = getPredictedCyclePhase(cycles, prediction, key, today);
     const hasBleeding = entry?.isPeriodStart || (entry && ['light', 'medium', 'heavy'].includes(entry.bleedingLevel));
@@ -725,7 +726,7 @@ function bindEvents(): void {
   app.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => button.addEventListener('click', () => {
     const action = button.dataset.action;
     if (action === 'clear-notice') { notice = ''; render(); }
-    if (action === 'today') { selectedDate = new Date().toISOString().slice(0, 10); render(); }
+    if (action === 'today') { selectedDate = localDateKey(new Date()); render(); }
     if (action === 'date-prev' || action === 'date-next') moveDate(action === 'date-prev' ? -1 : 1);
     if (action === 'month-prev' || action === 'month-next') moveMonth(action === 'month-prev' ? -1 : 1);
     if (action === 'edit-selected') { screen = 'today'; render(); }
@@ -781,14 +782,14 @@ function bindEvents(): void {
 function moveDate(amount: number): void {
   const date = new Date(`${selectedDate}T12:00:00`);
   date.setDate(date.getDate() + amount);
-  selectedDate = date.toISOString().slice(0, 10);
+  selectedDate = localDateKey(date);
   render();
 }
 
 function moveMonth(amount: number): void {
   const date = new Date(`${selectedDate}T12:00:00`);
   date.setMonth(date.getMonth() + amount);
-  selectedDate = date.toISOString().slice(0, 10);
+  selectedDate = localDateKey(date);
   render();
 }
 
