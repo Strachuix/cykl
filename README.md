@@ -54,7 +54,9 @@ Po podglądzie dat początku krwawienia ustaw liczbę dni i nasilenie dla każde
 
 ## Prywatność i kopie danych
 
-Wpisy i ustawienia są przechowywane lokalnie w IndexedDB przeglądarki. Aplikacja nie synchronizuje ich z serwerem. Eksportuj regularnie kopię JSON — po wyczyszczeniu danych przeglądarki lub utracie urządzenia odzyskanie wpisów może być niemożliwe.
+Wpisy i ustawienia są przechowywane lokalnie w IndexedDB przeglądarki. Aplikacja nie synchronizuje ich z serwerem. **Eksportuj regularnie pełną kopię JSON** — można ją później zaimportować do Cyklu i zachowuje wszystkie wpisy oraz ustawienia. Osobny eksport do formatu importu okresów zawiera tylko historię miesiączek, nie pozostałe obserwacje.
+
+Cykl zapisuje automatyczną kopię lokalną po dodaniu początku nowego cyklu i przechowuje maksymalnie 12 ostatnich kopii. Możesz pobrać najnowszą kopię na stronie **Cykle i ustawienia → Import i eksport danych**. Kopia lokalna nie zastępuje eksportu poza przeglądarkę: po wyczyszczeniu danych przeglądarki może zostać utracona razem z wpisami.
 
 PIN jest przechowywany jako skrót wyprowadzony z solą, ale **nie szyfruje wpisów** ani nie zastępuje szyfrowania urządzenia. Każda osoba mająca dostęp do profilu przeglądarki może potencjalnie uzyskać dostęp do danych.
 
